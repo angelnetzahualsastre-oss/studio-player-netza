@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: studio-player-netza
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: STUDIOPLAYER_DATA_DIR
+        value: /storage/data
+      - key: STUDIOPLAYER_UPLOADS_DIR
+        value: /storage/uploads
+    disk:
+      name: studio-player-netza-storage
+      mountPath: /storage
+      sizeGB: 1
+    healthCheckPath: /api/health

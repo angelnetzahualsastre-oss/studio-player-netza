@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0d14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Studio Player Netza · Reproductor de video</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M12 5V1.5L7.5 6 12 10.5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" fill="none"/></symbol>
+    <symbol id="i-forward" viewBox="0 0 24 24"><path d="M12 5V1.5L16.5 6 12 10.5V7a5 5 0 1 0 5 5h2a7 7 0 1 1-7-7z" fill="none"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none"/></symbol>
+    <symbol id="i-volume-off" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="none"/><path d="M17 9l5 6m0-6l-5 6" fill="none"/></symbol>
+    <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" fill="none"/></symbol>
+    <symbol id="i-pip" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" fill="none"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m0 0l-4.5-4.5M12 16l4.5-4.5M4 18v2h16v-2" fill="none"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1L11 5M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1L13 19" fill="none"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" fill="none"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3L2 21h20L12 3zM12 9v6M12 18h.01" fill="none"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" fill="none"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 8l4 4-4 4M14 12H3" fill="none"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5S3.5 15.4 3.5 9.4C3.5 5.8 6 3.2 9.2 3.2c1.8 0 3.3.9 4.5 2.3 1.2-1.4 2.7-2.3 4.5-2.3 3.2 0 5.7 2.6 5.7 6.2 0 6-8.5 11.1-8.5 11.1z"/></symbol>
+  </svg>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark"><svg><use href="#i-play"></use></svg></span>
+        <div>
+          <strong>Studio Player Netza</strong>
+          <span data-i18n="brand.subtitle">Reproductor web</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <label class="lang-select">
+          <svg><use href="#i-globe"></use></svg>
+          <select id="languageSelect" data-i18n-aria="language.label" aria-label="Idioma"></select>
+        </label>
+        <a id="downloadBtn" class="btn btn-download" href="#" download hidden>
+          <svg><use href="#i-download"></use></svg>
+          <span id="downloadBtnLabel">Descargar app</span>
+        </a>
+        <label class="btn btn-primary" for="fileInput">
+          <svg><use href="#i-upload"></use></svg>
+          <span data-i18n="nav.addVideos">Añadir videos</span>
+          <input id="fileInput" type="file" accept="video/*" multiple hidden />
+        </label>
+        <form id="urlForm" class="url-form" autocomplete="off">
+          <svg><use href="#i-link"></use></svg>
+          <input id="urlInput" type="url" placeholder="Pega una URL de video..." data-i18n-placeholder="url.placeholder" data-i18n-aria="url.aria" aria-label="URL del video" />
+          <button type="submit" data-i18n="url.add">Añadir</button>
+        </form>
+        <button id="clearPlaylist" class="btn btn-ghost" type="button" title="Vaciar lista" data-i18n-title="clear.title">
+          <svg><use href="#i-trash"></use></svg>
+          <span data-i18n="clear">Vaciar</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <h2><svg><use href="#i-list"></use></svg> <span data-i18n="playlist.title">Lista de reproducción</span></h2>
+          <span id="playlistCount" class="count">0</span>
+        </div>
+
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Arrastra videos o haz clic para seleccionarlos" data-i18n-aria="dropzone.label">
+          <svg><use href="#i-upload"></use></svg>
+          <strong data-i18n="dropzone.title">Arrastra tus videos aquí</strong>
+          <span data-i18n="dropzone.hint">o haz clic para elegir archivos</span>
+        </div>
+
+        <ul id="playlist" class="playlist" aria-label="Videos en la lista de reproducción" data-i18n-aria="playlist.aria"></ul>
+
+        <section id="communityPanel" class="community-panel">
+          <div class="community-head">
+            <h3><svg><use href="#i-globe"></use></svg> <span data-i18n="community.title">Comunidad mundial</span></h3>
+            <span id="communityCount" class="count">0</span>
+          </div>
+          <p id="communityStatus" class="community-status" data-i18n="community.connecting">Conectando con el servidor...</p>
+
+          <div id="authBox" class="auth-box">
+            <div class="auth-tabs" role="tablist">
+              <button id="tabLogin" class="auth-tab active" type="button" data-i18n="auth.login">Entrar</button>
+              <button id="tabRegister" class="auth-tab" type="button" data-i18n="auth.register">Crear cuenta</button>
+            </div>
+            <form id="loginForm" class="auth-form" autocomplete="off">
+              <input id="loginUser" type="text" placeholder="Usuario" data-i18n-placeholder="auth.usernamePlaceholder" autocomplete="username" required />
+              <input id="loginPass" type="password" placeholder="Contraseña" data-i18n-placeholder="auth.passwordPlaceholder" autocomplete="current-password" required />
+              <button type="submit" data-i18n="auth.login">Entrar</button>
+            </form>
+            <form id="registerForm" class="auth-form" autocomplete="off" hidden>
+              <input id="registerUser" type="text" placeholder="Usuario (3-20)" data-i18n-placeholder="auth.userPlaceholder" autocomplete="username" required />
+              <input id="registerName" type="text" placeholder="Nombre visible" data-i18n-placeholder="auth.namePlaceholder" maxlength="30" />
+              <input id="registerPass" type="password" placeholder="Contraseña (6+)" data-i18n-placeholder="auth.registerPasswordPlaceholder" autocomplete="new-password" required />
+              <button type="submit" data-i18n="auth.create">Crear cuenta</button>
+            </form>
+            <p class="auth-hint" data-i18n="auth.hint">Necesitas cuenta para publicar. Ver los videos es público.</p>
+            <button id="guestBtn" class="auth-guest-btn" type="button" data-i18n="auth.guest">Entrar como invitado</button>
+          </div>
+
+          <div id="guestBox" class="guest-box" hidden>
+            <span class="user-avatar"><svg><use href="#i-user"></use></svg></span>
+            <span class="guest-hint" data-i18n="auth.guestHint">Estás viendo como invitado. Inicia sesión para publicar videos.</span>
+            <button id="guestLoginBtn" class="guest-login" type="button" data-i18n="auth.signIn">Iniciar sesión</button>
+          </div>
+
+          <div id="userBox" class="user-box" hidden>
+            <span class="user-avatar"><svg><use href="#i-user"></use></svg></span>
+            <span id="userName" class="user-name"></span>
+            <button id="logoutBtn" class="user-logout" type="button" title="Cerrar sesión" data-i18n-title="auth.logout" data-i18n-aria="auth.logout"><svg><use href="#i-logout"></use></svg></button>
+          </div>
+
+          <form id="uploadForm" class="upload-form" autocomplete="off" hidden>
+            <input id="uploadTitle" type="text" placeholder="Título del video (máx. 60)" data-i18n-placeholder="upload.titlePlaceholder" maxlength="60" required />
+            <input id="uploadAuthor" type="text" placeholder="Tu nombre (opcional)" data-i18n-placeholder="upload.authorPlaceholder" maxlength="30" />
+            <label class="upload-file-btn" for="uploadFile"><svg><use href="#i-upload"></use></svg> <span data-i18n="upload.choose">Elegir video</span></label>
+            <input id="uploadFile" type="file" accept="video/*" hidden />
+            <span id="uploadFileName" class="upload-filename" data-i18n="upload.noFile">Ningún archivo seleccionado</span>
+            <button id="uploadSubmit" type="submit" data-i18n="upload.publish">Publicar video</button>
+            <progress id="uploadProgress" class="upload-progress" max="100" value="0" hidden></progress>
+          </form>
+
+          <ul id="communityFeed" class="community-feed" aria-label="Videos de la comunidad" data-i18n-aria="community.feedAria"></ul>
+        </section>
+
+        <div class="shortcuts">
+          <span data-i18n="shortcuts.title">Atajos</span>
+          <p data-i18n-html="shortcuts.text"><kbd>Espacio</kbd> Reproducir · <kbd>←</kbd><kbd>→</kbd> 10 s · <kbd>M</kbd> Silenciar · <kbd>F</kbd> Pantalla completa</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <div id="playerShell" class="player-shell">
+          <video id="video" playsinline preload="metadata"></video>
+
+          <div id="emptyState" class="empty-state" hidden>
+            <span class="empty-icon"><svg><use href="#i-play"></use></svg></span>
+            <h3 data-i18n="player.emptyTitle">No hay video cargado</h3>
+            <p data-i18n="player.emptyText">Añade un archivo, pega una URL o elige un ejemplo de la lista.</p>
+          </div>
+
+          <button id="bigPlay" class="big-play" type="button" aria-label="Reproducir" data-i18n-aria="controls.play" hidden>
+            <svg><use href="#i-play"></use></svg>
+          </button>
+
+          <div id="loading" class="loading" hidden><span class="spinner"></span> <span data-i18n="player.loading">Cargando...</span></div>
+
+          <div id="errorBox" class="error-box" hidden>
+            <svg><use href="#i-alert"></use></svg>
+            <div>
+              <strong data-i18n="error.title">No se pudo cargar el video</strong>
+              <p id="errorText" data-i18n="error.text">Prueba con otro archivo o una URL válida.</p>
+            </div>
+            <button id="dismissError" type="button" aria-label="Cerrar aviso" data-i18n-aria="error.close">×</button>
+          </div>
+
+          <div class="title-overlay"><span id="overlayTitle"></span></div>
+
+          <div id="controls" class="controls">
+            <div id="progressWrap" class="progress-wrap">
+              <div class="progress-track">
+                <div id="buffered" class="buffered"></div>
+                <div id="played" class="played"></div>
+                <div id="progressThumb" class="progress-thumb"></div>
+              </div>
+              <div id="timeTooltip" class="time-tooltip" hidden>0:00</div>
+              <input id="seek" class="seek-input" type="range" min="0" max="1000" value="0" step="1" aria-label="Progreso del video" data-i18n-aria="controls.progress" />
+            </div>
+
+            <div class="control-row">
+              <div class="control-group">
+                <button id="playBtn" class="icon-btn primary" type="button" aria-label="Reproducir" data-i18n-aria="controls.play"><svg><use href="#i-play"></use></svg></button>
+                <button id="backBtn" class="icon-btn" type="button" aria-label="Retroceder 10 segundos" data-i18n-aria="controls.back10"><svg><use href="#i-back"></use></svg><span class="ten">10</span></button>
+                <button id="forwardBtn" class="icon-btn" type="button" aria-label="Avanzar 10 segundos" data-i18n-aria="controls.forward10"><svg><use href="#i-forward"></use></svg><span class="ten">10</span></button>
+                <span class="time"><span id="currentTime">0:00</span><span class="time-sep">/</span><span id="duration">0:00</span></span>
+              </div>
+
+              <div class="control-group">
+                <button id="muteBtn" class="icon-btn" type="button" aria-label="Silenciar" data-i18n-aria="controls.mute"><svg><use href="#i-volume"></use></svg></button>
+                <input id="volume" class="volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volumen" data-i18n-aria="controls.volume" />
+                <label class="speed-label" for="speed" data-i18n="player.speedLabel">Vel.</label>
+                <select id="speed" class="speed" aria-label="Velocidad de reproducción" data-i18n-aria="controls.speed">
+                  <option value="0.25" data-i18n-option="speed.025">0,25×</option>
+                  <option value="0.5" data-i18n-option="speed.05">0,5×</option>
+                  <option value="0.75" data-i18n-option="speed.075">0,75×</option>
+                  <option value="1" selected data-i18n-option="speed.1">1×</option>
+                  <option value="1.25" data-i18n-option="speed.125">1,25×</option>
+                  <option value="1.5" data-i18n-option="speed.15">1,5×</option>
+                  <option value="2" data-i18n-option="speed.2">2×</option>
+                </select>
+                <button id="loopBtn" class="icon-btn" type="button" aria-label="Repetir video" data-i18n-aria="controls.loop" aria-pressed="false"><svg><use href="#i-loop"></use></svg></button>
+                <button id="pipBtn" class="icon-btn" type="button" aria-label="Imagen en imagen" data-i18n-aria="controls.pip"><svg><use href="#i-pip"></use></svg></button>
+                <button id="fullscreenBtn" class="icon-btn" type="button" aria-label="Pantalla completa" data-i18n-aria="controls.fullscreen"><svg><use href="#i-fullscreen"></use></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="now-playing">
+          <div>
+            <span class="eyebrow" data-i18n="player.nowPlaying">Reproduciendo</span>
+            <h1 id="videoTitle">Selecciona un video</h1>
+            <p id="videoMeta">Tu lista aparece a la izquierda. También puedes arrastrar archivos al reproductor.</p>
+          </div>
+          <div class="status-pill"><span class="dot"></span> <span data-i18n="player.ready">Listo</span></div>
+        </div>
+
+        <div id="likeBox" class="like-box" hidden>
+          <span class="like-icon"><svg><use href="#i-heart"></use></svg></span>
+          <div class="like-copy">
+            <span class="eyebrow" data-i18n="like.title">Me gusta</span>
+            <strong id="likeVideoTitle"></strong>
+            <span id="likeCount" class="like-count">0 Me gusta</span>
+          </div>
+          <button id="likeBtn" class="like-btn" type="button" aria-pressed="false">
+            <svg><use href="#i-heart"></use></svg>
+            <span id="likeBtnLabel">Me gusta</span>
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="i18n.js"></script>
+  <script src="enlaces.js"></script>
+  <script src="app.js"></script>
+  <script src="pwa.js"></script>
+</body>
+</html>

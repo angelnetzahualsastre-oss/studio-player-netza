@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0d14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Studio Player Netza · Abrir o descargar</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    body.landing-body { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .landing { width: min(720px, 100%); text-align: center; }
+    .landing-lang { margin-bottom: 18px; }
+
+    .landing-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border: 1px solid rgba(139, 108, 255, 0.35);
+      border-radius: 999px; background: rgba(139, 108, 255, 0.12);
+      color: #c9bcff; font-size: 10px; font-weight: 800;
+      letter-spacing: 0.12em; text-transform: uppercase;
+    }
+    .landing-badge .dot { width: 7px; height: 7px; margin: 0; }
+
+    .landing h1 { margin: 20px 0 10px; font-size: clamp(30px, 6vw, 52px); line-height: 1.05; letter-spacing: -0.045em; }
+    .landing h1 span {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .landing-lead { margin: 0 auto; max-width: 520px; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+
+    .landing-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin: 30px 0 18px; }
+    .landing-btn {
+      min-width: 220px; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 14px 20px; border: 1px solid var(--border); border-radius: 14px;
+      font-size: 13px; font-weight: 700; text-decoration: none;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .landing-btn svg { width: 18px; height: 18px; }
+    .landing-btn:hover { transform: translateY(-2px); }
+    .landing-btn.primary { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--accent), #665cff); box-shadow: 0 14px 34px rgba(139, 108, 255, 0.32); }
+    .landing-btn.secondary { color: var(--text); background: var(--surface-2); }
+    .landing-btn.secondary:hover { background: rgba(255, 255, 255, 0.12); }
+    .landing-btn.pending { opacity: 0.55; cursor: help; }
+
+    .setup-note {
+      max-width: 560px; margin: 0 auto; padding: 13px 16px;
+      border: 1px solid rgba(255, 208, 122, 0.25); border-radius: 12px;
+      background: rgba(255, 208, 122, 0.07); color: #e8d9b8;
+      font-size: 11.5px; line-height: 1.6;
+    }
+    .setup-note code { padding: 1px 5px; border-radius: 4px; color: #ffd07a; background: rgba(255, 208, 122, 0.1); }
+
+    .url-row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; font-size: 10px; color: var(--muted); }
+    .url-row code {
+      max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      padding: 3px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: #c9bcff;
+    }
+
+    .landing-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 26px; text-align: left; }
+    .step { padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    .step b { display: block; color: var(--accent-2); font-size: 10px; letter-spacing: 0.1em; }
+    .step strong { display: block; margin: 7px 0 4px; font-size: 12px; }
+    .step p { margin: 0; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
+
+    @media (max-width: 640px) {
+      .landing-steps { grid-template-columns: 1fr; }
+      .landing-btn { width: 100%; }
+    }
+  </style>
+</head>
+<body class="landing-body">
+  <main class="landing">
+    <label class="lang-select landing-lang">
+      <span aria-hidden="true">🌐</span>
+      <select id="languageSelect" data-i18n-aria="language.label" aria-label="Idioma"></select>
+    </label>
+
+    <span class="landing-badge"><span class="dot"></span> <span data-i18n="landing.badge">Studio Player Netza · Enlace público</span></span>
+
+    <h1 data-i18n-html="landing.title">Tu reproductor, <span>en un solo enlace.</span></h1>
+    <p class="landing-lead" data-i18n="landing.lead">Úsalo directamente en el navegador o descarga el paquete completo para ejecutarlo cuando quieras.</p>
+
+    <div class="landing-actions">
+      <a id="openApp" class="landing-btn primary" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none" />
+        </svg>
+        <span data-i18n="landing.open">Abrir reproductor online</span>
+      </a>
+      <a id="downloadApp" class="landing-btn secondary" href="#" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M12 4v12m0 0l-4.5-4.5M12 16l4.5-4.5M4 18v2h16v-2" />
+        </svg>
+        <span id="downloadLabel">Descargar app</span>
+      </a>
+    </div>
+
+    <div id="setupNote" class="setup-note" data-i18n-html="landing.setup" hidden>
+      El enlace de descarga aún es un marcador de posición. Edita <code>enlaces.js</code> con tu URL de descarga, luego vuelve a publicar.
+    </div>
+
+    <div class="url-row">
+      <span data-i18n="landing.online">Online:</span><code id="urlApp"></code>
+      <span data-i18n="landing.downloadLabel">Descarga:</span><code id="urlDownload"></code>
+    </div>
+
+    <section class="landing-steps">
+      <div class="step">
+        <b>01</b><strong data-i18n="landing.step1Title">Ejecutable</strong>
+        <p data-i18n="landing.step1Text">Abre el reproductor sin instalar nada desde tu URL pública.</p>
+      </div>
+      <div class="step">
+        <b>02</b><strong data-i18n="landing.step2Title">Descargable</strong>
+        <p data-i18n="landing.step2Text">Obtén el ZIP con HTML, CSS, JS y la comunidad lista para usar.</p>
+      </div>
+      <div class="step">
+        <b>03</b><strong data-i18n="landing.step3Title">Tuyo</strong>
+        <p data-i18n="landing.step3Text">Incluye el reproductor, la página pública y el servidor de la comunidad.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="i18n.js"></script>
+  <script src="enlaces.js"></script>
+  <script src="pwa.js"></script>
+  <script>
+    (function () {
+      var links = window.PUBLIC_LINKS || {};
+      var appUrl = links.appUrl || '';
+      var downloadUrl = links.downloadUrl || '';
+      var i18n = window.I18N;
+      var t = function (key) { return i18n ? i18n.t(key) : key; };
+      var onlineAppUrl = pendingPlaceholder(appUrl)
+        ? new URL('index.html', location.href).href
+        : appUrl;
+
+      function pendingPlaceholder(url) {
+        return !url || /TU-|example|localhost/i.test(url) || !/^https?:\/\//i.test(url);
+      }
+
+      function pending(url) {
+        if (!url || /TU-|example/i.test(url)) return true;
+        try {
+          return !/^(?:https?|file|oc-preview):$/i.test(new URL(url, location.href).protocol);
+        } catch (err) {
+          return true;
+        }
+      }
+
+      function absoluteUrl(url) {
+        try {
+          return new URL(url, location.href).href;
+        } catch (err) {
+          return url;
+        }
+      }
+
+      function setup(id, url) {
+        var button = document.getElementById(id);
+        if (pending(url)) {
+          button.href = '#';
+          button.classList.add('pending');
+          button.setAttribute('aria-disabled', 'true');
+        } else {
+          button.href = absoluteUrl(url);
+          button.classList.remove('pending');
+          button.removeAttribute('aria-disabled');
+        }
+      }
+
+      function applyLinks() {
+        setup('openApp', onlineAppUrl);
+        setup('downloadApp', downloadUrl);
+        document.getElementById('downloadLabel').textContent =
+          !links.downloadLabel || links.downloadLabel === 'Descargar app' ? t('download.default') : links.downloadLabel;
+        document.getElementById('urlApp').textContent = pending(onlineAppUrl) ? t('landing.pending') : absoluteUrl(onlineAppUrl);
+        document.getElementById('urlDownload').textContent = pending(downloadUrl) ? t('landing.pending') : absoluteUrl(downloadUrl);
+        document.getElementById('setupNote').hidden = !pending(downloadUrl);
+      }
+
+      ['openApp', 'downloadApp'].forEach(function (id) {
+        document.getElementById(id).addEventListener('click', function (event) {
+          if (this.getAttribute('aria-disabled') === 'true') {
+            event.preventDefault();
+            document.getElementById('setupNote').hidden = false;
+          }
+        });
+      });
+
+      applyLinks();
+      document.addEventListener('languagechange', applyLinks);
+    })();
+  </script>
+</body>
+</html>
