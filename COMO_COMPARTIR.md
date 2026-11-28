@@ -21,7 +21,7 @@ La forma recomendada es publicar `StudioPlayerNetza-deploy.zip` en Render. La ap
 Atajo: cuando ya tengas el repo, abre:
 
 ```txt
-https://render.com/deploy?repo=https://github.com/alanu/studio-player-netza
+https://render.com/deploy?repo=https://github.com/angelnetzahualsastre-oss/studio-player-netza
 ```
 
 Render te dará una URL como:
