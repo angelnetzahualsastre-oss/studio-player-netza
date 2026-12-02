@@ -7,10 +7,10 @@ WORKDIR /app
 COPY . /app/
 
 ENV PORT=8080 \
-    STUDIOPLAYER_DATA_DIR=/storage/data \
-    STUDIOPLAYER_UPLOADS_DIR=/storage/uploads
+    STUDIOPLAYER_DATA_DIR=/tmp/data \
+    STUDIOPLAYER_UPLOADS_DIR=/tmp/uploads
 
-RUN mkdir -p /storage/data /storage/uploads
+RUN mkdir -p /tmp/data /tmp/uploads
 
 EXPOSE 8080
 
