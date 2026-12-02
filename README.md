@@ -120,9 +120,9 @@ Para publicar:
 
 ## Comunidad y servidor
 
-El reproductor y el feed se pueden usar sin cuenta pulsando **Continuar como invitado**; para publicar hace falta cuenta. Los likes se cuentan por usuario o, en modo invitado, por navegador. El servidor guarda usuarios, sesiones, videos y likes en `data/` y `uploads/`.
+El reproductor y el feed se pueden usar sin cuenta pulsando **Continuar como invitado**; para publicar hace falta cuenta. Los likes se cuentan por usuario o, en modo invitado, por navegador. El servidor guarda usuarios, sesiones, videos y likes en `data/` y `uploads/` o, si configuras **Cloudflare R2**, en el bucket remoto.
 
-Para hacerlo visible en todo el mundo, despliega la carpeta `deploy/` en Render o Railway con un volumen persistente en `/storage`. La app y la API quedan en el mismo dominio, así que no hay que cambiar `apiUrl`.
+Para hacerlo visible en todo el mundo, despliega la carpeta `deploy/` en Render o Railway. En Render free no hay disco persistente: configura **Cloudflare R2** (10 GB gratis) para conservar cuentas y videos. La app y la API quedan en el mismo dominio, así que no hay que cambiar `apiUrl`. Los pasos están en `DESPLIEGUE.md`.
 
 Instrucciones completas en `DESPLIEGUE.md`.
 

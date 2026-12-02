@@ -51,7 +51,34 @@ La carpeta `deploy/` contiene `Dockerfile` y `render.yaml`.
 4. Pulsa **Create Resources**.
 5. Abre la URL que te da Render, por ejemplo `https://studio-player-netza.onrender.com`.
 
-> El plan gratuito de Render no incluye discos persistentes. Usa el plan Starter u otro proveedor con volumen; si no hay volumen, las cuentas y los videos se pierden al reiniciar.
+> El plan gratuito de Render no incluye discos persistentes. Para conservar cuentas y videos, configura **Cloudflare R2** (ver abajo). Sin R2, los datos se pierden al reiniciar.
+
+## Almacenamiento de videos en Cloudflare R2
+
+Render free no tiene disco persistente. El servidor puede guardar los videos y los JSON de datos en **Cloudflare R2**, que tiene 10 GB gratis y no cobra egreso.
+
+1. Entra en [Cloudflare R2](https://dash.cloudflare.com/) y crea un bucket, por ejemplo `studio-player-netza`.
+2. Crea un **API token** de R2 con permiso **Object Read & Write** para ese bucket.
+3. Anota el **Account ID**, el **Access Key ID**, el **Secret Access Key** y el **nombre del bucket**.
+4. En Render, entra en **Environment → Add Environment Variable** y añade:
+   - `R2_ACCOUNT_ID`
+   - `R2_ACCESS_KEY_ID`
+   - `R2_SECRET_ACCESS_KEY`
+   - `R2_BUCKET`
+   - Opcional: `R2_PREFIX` (por defecto `studioplayer`).
+   - Opcional: `R2_REGION` (por defecto `auto`; no lo cambies para R2).
+   - Opcional: `R2_ENDPOINT` (por defecto `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`).
+5. Guarda y redespliega. En los logs debe aparecer `Almacenamiento de videos: Cloudflare R2 (...)`.
+6. Comprueba que `https://TU-SERVICIO.onrender.com/api/health` devuelve `"storage":"r2"`.
+
+Con R2 activo, el servidor guarda:
+
+- Videos: `<R2_PREFIX>/videos/<id>.<ext>`.
+- Cuentas: `<R2_PREFIX>/data/users.json`.
+- Metadatos de videos: `<R2_PREFIX>/data/videos.json`.
+- Sesiones: `<R2_PREFIX>/data/sessions.json`.
+
+Si no configuras R2, el servidor sigue usando el disco local (`STUDIOPLAYER_UPLOADS_DIR` y `STUDIOPLAYER_DATA_DIR`). En Render free ese disco es temporal.
 
 ### Play Store
 
@@ -100,12 +127,21 @@ Y vuelve a copiar el EXE en `deploy/` antes de desplegar.
 
 ## Datos persistentes
 
+Con **Cloudflare R2** configurado, los datos viven en el bucket:
+
+- `<R2_PREFIX>/data/users.json`: cuentas.
+- `<R2_PREFIX>/data/videos.json`: metadatos de videos.
+- `<R2_PREFIX>/data/sessions.json`: sesiones activas.
+- `<R2_PREFIX>/videos/`: archivos de video.
+
+Sin R2, se guardan en el disco local:
+
 - `/storage/data/users.json`: cuentas.
 - `/storage/data/videos.json`: metadatos de videos.
 - `/storage/data/sessions.json`: sesiones activas.
 - `/storage/uploads/`: archivos de video.
 
-Haz copias de seguridad de `/storage`.
+Haz copias de seguridad del bucket o de `/storage`.
 
 ## Seguridad y responsabilidad
 
