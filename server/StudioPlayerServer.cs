@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Security.Cryptography;
@@ -21,6 +22,16 @@ internal static class StudioPlayerServer
     private static string usersFile;
     private static string videosFile;
     private static string sessionsFile;
+
+    private static bool r2Enabled;
+    private static string r2AccountId;
+    private static string r2AccessKeyId;
+    private static string r2SecretAccessKey;
+    private static string r2Bucket;
+    private static string r2Endpoint;
+    private static string r2Region = "auto";
+    private static string r2PublicBaseUrl;
+    private static string r2Prefix = "studioplayer";
 
     private static List<UserAccount> users = new List<UserAccount>();
     private static List<VideoRecord> videos = new List<VideoRecord>();
@@ -72,6 +83,8 @@ internal static class StudioPlayerServer
         public string createdAt { get; set; }
         public int views { get; set; }
         public List<string> likedBy { get; set; }
+        public string storage { get; set; }
+        public string objectKey { get; set; }
     }
 
     public class SessionRecord
@@ -96,6 +109,8 @@ internal static class StudioPlayerServer
 
         Directory.CreateDirectory(dataDir);
         Directory.CreateDirectory(uploadsDir);
+
+        InitR2();
         LoadData();
 
         int port = 8000;
@@ -144,6 +159,7 @@ internal static class StudioPlayerServer
         Console.WriteLine("URL: " + (publicMode ? "http://TU-IP:" + port + "/" : prefix));
         Console.WriteLine("Límites: " + MaxSeconds + " s / " + (MaxBytes / 1024 / 1024) + " MB por video");
         Console.WriteLine("Datos: " + dataDir);
+        Console.WriteLine("Almacenamiento de videos: " + (r2Enabled ? "Cloudflare R2 (" + r2Bucket + ")" : "disco local"));
         Console.WriteLine("Pulsa Ctrl+C para detener.");
 
         while (true)
@@ -166,6 +182,288 @@ internal static class StudioPlayerServer
         }
     }
 
+    /* Cloudflare R2 (S3 compatible) */
+
+    private static void InitR2()
+    {
+        r2AccountId = (Environment.GetEnvironmentVariable("R2_ACCOUNT_ID") ?? "").Trim();
+        r2AccessKeyId = (Environment.GetEnvironmentVariable("R2_ACCESS_KEY_ID") ?? "").Trim();
+        r2SecretAccessKey = (Environment.GetEnvironmentVariable("R2_SECRET_ACCESS_KEY") ?? "").Trim();
+        r2Bucket = (Environment.GetEnvironmentVariable("R2_BUCKET") ?? "").Trim();
+        r2Endpoint = (Environment.GetEnvironmentVariable("R2_ENDPOINT") ?? "").Trim();
+        string region = (Environment.GetEnvironmentVariable("R2_REGION") ?? "").Trim();
+        if (!string.IsNullOrEmpty(region)) r2Region = region;
+        r2PublicBaseUrl = (Environment.GetEnvironmentVariable("R2_PUBLIC_BASE_URL") ?? "").Trim().TrimEnd('/');
+
+        string prefix = (Environment.GetEnvironmentVariable("R2_PREFIX") ?? "").Trim().Trim('/');
+        if (!string.IsNullOrEmpty(prefix)) r2Prefix = prefix;
+
+        if (!string.IsNullOrEmpty(r2AccountId) &&
+            !string.IsNullOrEmpty(r2AccessKeyId) &&
+            !string.IsNullOrEmpty(r2SecretAccessKey) &&
+            !string.IsNullOrEmpty(r2Bucket))
+        {
+            if (string.IsNullOrEmpty(r2Endpoint))
+                r2Endpoint = "https://" + r2AccountId + ".r2.cloudflarestorage.com";
+            r2Enabled = true;
+            try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; }
+            catch (Exception) { }
+        }
+    }
+
+    private static byte[] HmacSha256(byte[] key, string data)
+    {
+        using (HMACSHA256 hmac = new HMACSHA256(key))
+        {
+            return hmac.ComputeHash(Encoding.UTF8.GetBytes(data));
+        }
+    }
+
+    private static string Hex(byte[] bytes)
+    {
+        StringBuilder builder = new StringBuilder(bytes.Length * 2);
+        for (int i = 0; i < bytes.Length; i++) builder.Append(bytes[i].ToString("x2", CultureInfo.InvariantCulture));
+        return builder.ToString();
+    }
+
+    private static string Sha256Hex(byte[] data)
+    {
+        using (SHA256 sha = SHA256.Create())
+        {
+            return Hex(sha.ComputeHash(data));
+        }
+    }
+
+    private static string R2UrlEncode(string value)
+    {
+        return Uri.EscapeDataString(value).Replace("%7E", "~");
+    }
+
+    private static string R2CanonicalUri(string key)
+    {
+        string[] parts = key.Split('/');
+        for (int i = 0; i < parts.Length; i++) parts[i] = R2UrlEncode(parts[i]);
+        return "/" + R2UrlEncode(r2Bucket) + "/" + string.Join("/", parts);
+    }
+
+    private static void R2ApplyRange(HttpWebRequest request, string range)
+    {
+        if (string.IsNullOrEmpty(range)) return;
+
+        string value = range.Trim();
+        if (value.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase)) value = value.Substring(6);
+        string first = value.Split(',')[0].Trim();
+        int dash = first.IndexOf('-');
+        if (dash < 0) return;
+
+        string startText = first.Substring(0, dash).Trim();
+        string endText = first.Substring(dash + 1).Trim();
+        long start;
+        long end;
+
+        if (startText.Length == 0)
+        {
+            if (long.TryParse(endText, NumberStyles.Integer, CultureInfo.InvariantCulture, out end) && end > 0)
+                request.AddRange(-end);
+            return;
+        }
+
+        if (!long.TryParse(startText, NumberStyles.Integer, CultureInfo.InvariantCulture, out start)) return;
+
+        if (endText.Length == 0)
+        {
+            request.AddRange(start);
+        }
+        else if (long.TryParse(endText, NumberStyles.Integer, CultureInfo.InvariantCulture, out end) && end >= start)
+        {
+            request.AddRange(start, end);
+        }
+    }
+
+    private static string R2Sign(string method, string canonicalUri, string canonicalQuery,
+        string canonicalHeaders, string signedHeaders, string payloadHash,
+        string now, string date, string region, string accessKey, string secret)
+    {
+        string canonicalRequest = method + "\n" +
+                                  canonicalUri + "\n" +
+                                  canonicalQuery + "\n" +
+                                  canonicalHeaders + "\n" +
+                                  signedHeaders + "\n" +
+                                  payloadHash;
+
+        string scope = date + "/" + region + "/s3/aws4_request";
+        string stringToSign = "AWS4-HMAC-SHA256\n" + now + "\n" + scope + "\n" +
+                              Sha256Hex(Encoding.UTF8.GetBytes(canonicalRequest));
+
+        byte[] kDate = HmacSha256(Encoding.UTF8.GetBytes("AWS4" + secret), date);
+        byte[] kRegion = HmacSha256(kDate, region);
+        byte[] kService = HmacSha256(kRegion, "s3");
+        byte[] kSigning = HmacSha256(kService, "aws4_request");
+        string signature = Hex(HmacSha256(kSigning, stringToSign));
+
+        return "AWS4-HMAC-SHA256 Credential=" + accessKey + "/" + scope +
+               ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
+    }
+
+    private static HttpWebResponse R2Request(string method, string key, byte[] body, string contentType, string range)
+    {
+        if (!r2Enabled) throw new InvalidOperationException("R2 no está configurado.");
+
+        byte[] payload = body ?? new byte[0];
+        string payloadHash = Sha256Hex(payload);
+        string now = DateTime.UtcNow.ToString("yyyyMMddTHHmmssZ", CultureInfo.InvariantCulture);
+        string date = now.Substring(0, 8);
+        string host = new Uri(r2Endpoint).Host;
+        string canonicalUri = R2CanonicalUri(key);
+
+        string canonicalHeaders = "host:" + host + "\n" +
+                                  "x-amz-content-sha256:" + payloadHash + "\n" +
+                                  "x-amz-date:" + now + "\n";
+        string signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+        string authorization = R2Sign(method, canonicalUri, "", canonicalHeaders, signedHeaders,
+                                      payloadHash, now, date, r2Region, r2AccessKeyId, r2SecretAccessKey);
+
+        HttpWebRequest request = (HttpWebRequest)WebRequest.Create(r2Endpoint.TrimEnd('/') + canonicalUri);
+        request.Method = method;
+        request.Host = host;
+        request.Timeout = 30000;
+        request.ReadWriteTimeout = 30000;
+        request.Headers["x-amz-date"] = now;
+        request.Headers["x-amz-content-sha256"] = payloadHash;
+        request.Headers["Authorization"] = authorization;
+        if (!string.IsNullOrEmpty(contentType)) request.ContentType = contentType;
+        R2ApplyRange(request, range);
+
+        if (body != null)
+        {
+            request.ContentLength = body.Length;
+            using (Stream stream = request.GetRequestStream())
+            {
+                stream.Write(body, 0, body.Length);
+            }
+        }
+        else if (method == "PUT" || method == "POST")
+        {
+            request.ContentLength = 0;
+        }
+
+        return (HttpWebResponse)request.GetResponse();
+    }
+
+    private static void R2PutObject(string key, byte[] body, string contentType)
+    {
+        using (HttpWebResponse response = R2Request("PUT", key, body, contentType, null))
+        using (Stream stream = response.GetResponseStream())
+        {
+            if (stream != null)
+            {
+                byte[] buffer = new byte[8192];
+                while (stream.Read(buffer, 0, buffer.Length) > 0) { }
+            }
+        }
+    }
+
+    private static string R2GetText(string key)
+    {
+        try
+        {
+            using (HttpWebResponse response = R2Request("GET", key, null, null, null))
+            using (Stream stream = response.GetResponseStream())
+            using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+            {
+                return reader.ReadToEnd();
+            }
+        }
+        catch (WebException ex)
+        {
+            HttpWebResponse error = ex.Response as HttpWebResponse;
+            if (error != null && error.StatusCode == HttpStatusCode.NotFound) return null;
+            Console.WriteLine("R2 read error (" + key + "): " + ex.Message);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("R2 read error (" + key + "): " + ex.Message);
+            return null;
+        }
+    }
+
+    private static void R2DeleteObject(string key)
+    {
+        try
+        {
+            using (HttpWebResponse response = R2Request("DELETE", key, null, null, null))
+            using (Stream stream = response.GetResponseStream())
+            {
+                if (stream != null)
+                {
+                    byte[] buffer = new byte[8192];
+                    while (stream.Read(buffer, 0, buffer.Length) > 0) { }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("R2 delete error (" + key + "): " + ex.Message);
+        }
+    }
+
+    private static void R2ProxyVideo(HttpListenerContext context, VideoRecord video)
+    {
+        string range = context.Request.Headers["Range"];
+        try
+        {
+            using (HttpWebResponse response = R2Request("GET", video.objectKey, null, null, range))
+            {
+                context.Response.StatusCode = (int)response.StatusCode;
+                context.Response.ContentType = string.IsNullOrEmpty(video.mimeType) ? "video/mp4" : video.mimeType;
+                context.Response.Headers.Add("Accept-Ranges", "bytes");
+                context.Response.Headers.Add("Cache-Control", "public, max-age=3600");
+
+                string contentRange = response.Headers["Content-Range"];
+                if (!string.IsNullOrEmpty(contentRange)) context.Response.Headers.Add("Content-Range", contentRange);
+
+                long length = response.ContentLength;
+                if (length > 0) context.Response.ContentLength64 = length;
+
+                using (Stream stream = response.GetResponseStream())
+                {
+                    byte[] buffer = new byte[16384];
+                    int read;
+                    while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        context.Response.OutputStream.Write(buffer, 0, read);
+                    }
+                }
+            }
+        }
+        catch (WebException ex)
+        {
+            HttpWebResponse error = ex.Response as HttpWebResponse;
+            if (error != null && error.StatusCode == HttpStatusCode.NotFound)
+                WriteError(context, 404, "El archivo ya no existe.");
+            else
+                WriteError(context, 502, "No se pudo obtener el video desde R2: " + ex.Message);
+        }
+        catch (Exception ex)
+        {
+            WriteError(context, 500, "No se pudo servir el video: " + ex.Message);
+        }
+    }
+
+    private static void SaveR2Text(string key, string text)
+    {
+        if (!r2Enabled) return;
+        try
+        {
+            R2PutObject(r2Prefix + "/" + key, Encoding.UTF8.GetBytes(text), "application/json; charset=utf-8");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("R2 save error (" + key + "): " + ex.Message);
+        }
+    }
+
     /* Persistencia */
 
     private static void LoadData()
@@ -175,6 +473,15 @@ internal static class StudioPlayerServer
             users = ReadList<UserAccount>(usersFile);
             videos = ReadList<VideoRecord>(videosFile);
             sessions = ReadList<SessionRecord>(sessionsFile);
+
+            List<UserAccount> remoteUsers = ReadR2List<UserAccount>("data/users.json");
+            List<VideoRecord> remoteVideos = ReadR2List<VideoRecord>("data/videos.json");
+            List<SessionRecord> remoteSessions = ReadR2List<SessionRecord>("data/sessions.json");
+
+            if (remoteUsers != null) users = remoteUsers;
+            if (remoteVideos != null) videos = remoteVideos;
+            if (remoteSessions != null) sessions = remoteSessions;
+
             if (users.Count > 0 && !users.Exists(u => u.isAdmin)) users[0].isAdmin = true;
         }
     }
@@ -193,9 +500,41 @@ internal static class StudioPlayerServer
         }
     }
 
-    private static void SaveUsers() { File.WriteAllText(usersFile, Json.Serialize(users), Encoding.UTF8); }
-    private static void SaveVideos() { File.WriteAllText(videosFile, Json.Serialize(videos), Encoding.UTF8); }
-    private static void SaveSessions() { File.WriteAllText(sessionsFile, Json.Serialize(sessions), Encoding.UTF8); }
+    private static List<T> ReadR2List<T>(string key)
+    {
+        if (!r2Enabled) return null;
+        string text = R2GetText(r2Prefix + "/" + key);
+        if (text == null) return null;
+        try
+        {
+            return Json.Deserialize<List<T>>(text) ?? new List<T>();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static void SaveUsers()
+    {
+        string text = Json.Serialize(users);
+        File.WriteAllText(usersFile, text, Encoding.UTF8);
+        SaveR2Text("data/users.json", text);
+    }
+
+    private static void SaveVideos()
+    {
+        string text = Json.Serialize(videos);
+        File.WriteAllText(videosFile, text, Encoding.UTF8);
+        SaveR2Text("data/videos.json", text);
+    }
+
+    private static void SaveSessions()
+    {
+        string text = Json.Serialize(sessions);
+        File.WriteAllText(sessionsFile, text, Encoding.UTF8);
+        SaveR2Text("data/sessions.json", text);
+    }
 
     /* Utilidades */
 
@@ -421,6 +760,7 @@ internal static class StudioPlayerServer
                 maxSeconds = MaxSeconds,
                 maxBytes = MaxBytes,
                 requireAuth = true,
+                storage = r2Enabled ? "r2" : "local",
                 title = "Studio Player Netza Community"
             });
             return;
@@ -428,7 +768,7 @@ internal static class StudioPlayerServer
 
         if (path == "/api/health" && method == "GET")
         {
-            WriteJson(context, 200, new { ok = true, users = users.Count, videos = videos.Count });
+            WriteJson(context, 200, new { ok = true, users = users.Count, videos = videos.Count, storage = r2Enabled ? "r2" : "local" });
             return;
         }
 
@@ -708,10 +1048,14 @@ internal static class StudioPlayerServer
         string id = NewId();
         string storedName = id + ExtensionFor(mime);
         string filePath = Path.Combine(uploadsDir, storedName);
+        string objectKey = r2Prefix + "/videos/" + storedName;
 
         try
         {
-            File.WriteAllBytes(filePath, body);
+            if (r2Enabled)
+                R2PutObject(objectKey, body, mime);
+            else
+                File.WriteAllBytes(filePath, body);
         }
         catch (Exception ex)
         {
@@ -731,7 +1075,9 @@ internal static class StudioPlayerServer
             duration = duration,
             createdAt = Now(),
             views = 0,
-            likedBy = new List<string>()
+            likedBy = new List<string>(),
+            storage = r2Enabled ? "r2" : "local",
+            objectKey = r2Enabled ? objectKey : null
         };
 
         lock (DataLock)
@@ -750,6 +1096,22 @@ internal static class StudioPlayerServer
         if (video == null)
         {
             WriteError(context, 404, "Video no encontrado.");
+            return;
+        }
+
+        if (video.storage == "r2")
+        {
+            if (!r2Enabled)
+            {
+                WriteError(context, 503, "El almacenamiento R2 no está configurado.");
+                return;
+            }
+            if (string.IsNullOrEmpty(video.objectKey))
+            {
+                WriteError(context, 404, "El archivo ya no existe.");
+                return;
+            }
+            R2ProxyVideo(context, video);
             return;
         }
 
@@ -843,12 +1205,20 @@ internal static class StudioPlayerServer
             videos.Remove(video);
             SaveVideos();
         }
-        try
+
+        if (video.storage == "r2" && !string.IsNullOrEmpty(video.objectKey))
         {
-            string filePath = Path.Combine(uploadsDir, video.storedName);
-            if (File.Exists(filePath)) File.Delete(filePath);
+            R2DeleteObject(video.objectKey);
         }
-        catch (Exception) { }
+        else
+        {
+            try
+            {
+                string filePath = Path.Combine(uploadsDir, video.storedName);
+                if (File.Exists(filePath)) File.Delete(filePath);
+            }
+            catch (Exception) { }
+        }
 
         WriteJson(context, 200, new { ok = true });
     }
